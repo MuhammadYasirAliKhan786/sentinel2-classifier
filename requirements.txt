@@ -1,0 +1,11 @@
+numpy
+xarray
+stackstac
+pystac-client
+planetary-computer
+rioxarray
+rasterio
+geopandas
+shapely
+scikit-learn
+matplotlib

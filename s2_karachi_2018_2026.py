@@ -30,6 +30,7 @@ import yaml
 TARGET_BBOX = [66.513554, 25.456054, 66.555946, 25.528844]   # user's bbox
 MARGIN = 0.05
 EPSG = 32642                                    # UTM 42N (Karachi)
+BANDS = ["B02", "B03", "B04", "B08"]
 SEASONS = {"spring": ("-03-15", "-05-31"),
            "summer": ("-06-01", "-08-31"),
            "autumn": ("-09-01", "-10-31")}
@@ -53,6 +54,10 @@ _CONFIG_KEYS = {"target_bbox": "TARGET_BBOX", "margin": "MARGIN", "epsg": "EPSG"
 _ap = argparse.ArgumentParser()
 _ap.add_argument("--config", default=None,
                  help="YAML file overriding the constants above")
+_ap.add_argument("--labels", default=None,
+                 help="Path to YOUR label polygons (GeoPackage/Shapefile/GeoJSON "
+                      "with an integer `class_id` column). Overrides io-lulc "
+                      "labels for BOTH years. Create in QGIS: see README.")
 _args, _ = _ap.parse_known_args()
 if _args.config:
     with open(_args.config) as _f:
@@ -114,24 +119,48 @@ def lulc_labels(label_year):
         out[lulc.values == native] = cid
     return out
 
+def user_labels(path, H, W, transform):
+    """Rasterize YOUR QGIS-digitized polygons onto the exact cube grid.
+    The file needs an integer `class_id` column (1=water, 2=trees, ...).
+    Polygons may be in any CRS - they are reprojected to EPSG:{EPSG}."""
+    import geopandas as gpd
+    from rasterio.features import rasterize as _rasterize
+    gdf = gpd.read_file(path)
+    assert "class_id" in gdf.columns, (
+        f"{path} needs an integer 'class_id' column; found {list(gdf.columns)}")
+    if gdf.crs is None or gdf.crs.to_epsg() != EPSG:
+        gdf = gdf.to_crs(f"EPSG:{EPSG}")
+    labels = _rasterize(
+        ((geom, int(c)) for geom, c in zip(gdf.geometry, gdf.class_id)),
+        out_shape=(H, W), transform=transform,
+        fill=0, all_touched=False, dtype="uint8")
+    u, c = np.unique(labels, return_counts=True)
+    print(f"  user labels {path}: "
+          + ", ".join(f"{CLASS_NAMES.get(k, k)}={v/100:.0f}ha" for k, v in zip(u, c)))  # px/100 = ha
+    return labels
+
 def build_year(year, label_year):
+    tag = "user" if _args.labels else "io-lulc"
     f_cube = Path(f"karachi_cube_{year}.npz")
-    f_lab = Path(f"karachi_labels_{year}.tif")
+    f_lab = Path(f"karachi_labels_{year}_{tag}.tif")
     if f_cube.exists() and f_lab.exists():
         F = np.load(f_cube)["F"]
         labels = rasterio.open(f_lab).read(1)
-        print(f"{year}: loaded cached cube {F.shape}, labels")
+        print(f"{year}: loaded cached cube {F.shape}, labels ({tag})")
         return F, labels
     print(f"{year}: building seasonal cube...")
     F = seasonal_cube(year)
     np.savez_compressed(f_cube, F=F)
-    labels = lulc_labels(label_year)
     transform0 = get_transform()
+    if _args.labels:
+        labels = user_labels(_args.labels, F.shape[1], F.shape[2], transform0)
+    else:
+        labels = lulc_labels(label_year)
     with rasterio.open(f_lab, "w", driver="GTiff", height=labels.shape[0],
                        width=labels.shape[1], count=1, dtype="uint8",
                        crs=f"EPSG:{EPSG}", transform=transform0) as dst:
         dst.write(labels, 1)
-    if label_year != year:
+    if not _args.labels and label_year != year:
         print(f"  NOTE: {year} labels proxied by io-lulc {label_year} (latest available)")
     return F, labels
 

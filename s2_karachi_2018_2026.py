@@ -24,12 +24,12 @@ from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import accuracy_score, f1_score
 import matplotlib.pyplot as plt
 
+import argparse
+import yaml
+
 TARGET_BBOX = [66.513554, 25.456054, 66.555946, 25.528844]   # user's bbox
 MARGIN = 0.05
-TRAIN_BBOX = [TARGET_BBOX[0]-MARGIN, TARGET_BBOX[1]-MARGIN,
-              TARGET_BBOX[2]+MARGIN, TARGET_BBOX[3]+MARGIN]
 EPSG = 32642                                    # UTM 42N (Karachi)
-BANDS = ["B02", "B03", "B04", "B08"]
 SEASONS = {"spring": ("-03-15", "-05-31"),
            "summer": ("-06-01", "-08-31"),
            "autumn": ("-09-01", "-10-31")}
@@ -44,6 +44,27 @@ YEARS = {2018: 2018, 2026: 2018}   # SAME label vintage both years -> change
                                    # redefinitions (io-lulc 2024 dropped 'trees'
                                    # here entirely, which broke cross-year comparability)
 RNG, MAXTRAIN = 42, 600_000
+
+# ------------------------------------------------------------- phase 7: config
+# any constant above can be overridden by a YAML file: --config configs/karachi.yaml
+_CONFIG_KEYS = {"target_bbox": "TARGET_BBOX", "margin": "MARGIN", "epsg": "EPSG",
+                "years": "YEARS", "seasons": "SEASONS", "cloud_cover": "CC",
+                "io_map": "IO_MAP", "max_train_pixels": "MAXTRAIN", "seed": "RNG"}
+_ap = argparse.ArgumentParser()
+_ap.add_argument("--config", default=None,
+                 help="YAML file overriding the constants above")
+_args, _ = _ap.parse_known_args()
+if _args.config:
+    with open(_args.config) as _f:
+        for _k, _v in yaml.safe_load(_f).items():
+            if _k in _CONFIG_KEYS:
+                globals()[_CONFIG_KEYS[_k]] = _v
+    print(f"Loaded config {_args.config}")
+
+TRAIN_BBOX = [TARGET_BBOX[0]-MARGIN, TARGET_BBOX[1]-MARGIN,
+              TARGET_BBOX[2]+MARGIN, TARGET_BBOX[3]+MARGIN]
+SEASONS = {k: tuple(v) for k, v in SEASONS.items()}   # YAML gives lists
+YEARS = {int(k): int(v) for k, v in YEARS.items()}
 
 CATALOG = pystac_client.Client.open(
     "https://planetarycomputer.microsoft.com/api/stac/v1",

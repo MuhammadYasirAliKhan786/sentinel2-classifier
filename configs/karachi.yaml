@@ -1,0 +1,29 @@
+# Phase 7 config: any AOI / year pair without touching source code.
+# Run:  python s2_karachi_2018_2026.py --config configs/karachi.yaml
+
+# Target analysis region [W, S, E, N] in lon/lat (bboxfinder.com)
+target_bbox: [66.513554, 25.456054, 66.555946, 25.528844]
+
+# Training region = target expanded by this many degrees on each side
+margin: 0.05
+
+# UTM zone for the AOI (32642 = 42N Karachi; 32631 = 31N Bonn, ...)
+epsg: 32642
+
+# Year -> label-source mapping. Keep ONE label vintage for all years so the
+# change matrix reflects the ground, not label-product redefinitions.
+years: {2018: 2018, 2026: 2018}
+
+# Per-season composite windows (month-day) and scene-level cloud filters (%)
+seasons:
+  spring: ["-03-15", "-05-31"]
+  summer: ["-06-01", "-08-31"]
+  autumn: ["-09-01", "-10-31"]
+cloud_cover: {spring: 40, summer: 20, autumn: 40}
+
+# io-lulc native class -> compact id (must match CLASS_NAMES in the script)
+io_map: {1: 1, 2: 2, 4: 2, 5: 4, 7: 5, 8: 6, 11: 3}
+
+# RF training
+max_train_pixels: 600000
+seed: 42

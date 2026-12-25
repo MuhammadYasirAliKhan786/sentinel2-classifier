@@ -9,3 +9,4 @@ geopandas
 shapely
 scikit-learn
 matplotlib
+pyyaml

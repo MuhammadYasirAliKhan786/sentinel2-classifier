@@ -19,6 +19,7 @@ import stackstac
 import rioxarray  # noqa: F401
 import rasterio
 from pyproj import Transformer
+from s2_postprocess import majority_filter, mmu_filter   # stage 7 filters
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import accuracy_score, f1_score
 import matplotlib.pyplot as plt
@@ -167,6 +168,13 @@ def train_year(F, labels, tag):
     for c0 in range(0, len(cols), 500_000):
         cc_ = cols[c0:c0+500_000]
         scene.ravel()[cc_] = rf.predict(flat[:, cc_].T).astype("uint8")
+    # ---- stage 7 chained post-processing: majority filter + MMU ----
+    n_maj = (majority_filter(scene) != scene).mean() * 100
+    scene = majority_filter(scene)
+    n_mmu = (mmu_filter(scene) != scene).mean() * 100
+    scene = mmu_filter(scene)
+    print(f"  post-processing: majority changed {n_maj:.1f}%, "
+          f"MMU dissolved {n_mmu:.1f}%")
     return rf, scene, valid & (labels > 0)
 
 rf18, pred18, eval18 = train_year(F18, lab18, "2018 model")

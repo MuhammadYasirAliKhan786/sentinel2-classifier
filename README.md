@@ -248,6 +248,24 @@ GeoTIFFs ship pre-cleaned.
 | Geometry errors when rasterizing labels | Your GPKG/shapefile CRS likely differs from the imagery; the `--labels` path reprojects automatically, but for custom scripts call `gdf.to_crs(epsg)`. |
 | Files "missing" after cloning | Outputs are git-ignored by design — run the pipeline to generate them. |
 
+## Run on Google Colab (Earth Engine, zero setup)
+
+Prefer not to install anything? `notebooks/sentinel2_gee_colab.ipynb` runs the
+entire pipeline on **Google Earth Engine** from a browser:
+
+[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/MuhammadYasirAliKhan786/sentinel2-classifier/blob/main/notebooks/sentinel2_gee_colab.ipynb)
+
+- Sentinel-2 + ESA WorldCover straight from the GEE catalog; RF trained
+  **server-side** (`smileRandomForest`) - no data ever downloads
+- Same 15 seasonal features, spatial holdout, majority + MMU post-processing,
+  and a 2018-vs-2026 change matrix as the local pipeline
+- **Your polygons** work too: upload to Google Drive (read with geopandas) or
+  upload as an Earth Engine table asset, set `LABELS_MODE` - the notebook does
+  the rest
+
+Requires only a free [Earth Engine registration](https://code.earthengine.google.com/register)
+and a CPU runtime. Exports land in your Drive as GeoTIFFs for QGIS.
+
 ## Roadmap
 
 - [x] Temporal features (spring/autumn composites) — cropland F1 +0.18
